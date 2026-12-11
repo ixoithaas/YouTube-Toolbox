@@ -1,10 +1,12 @@
 /**
  * No-API-key data sources ("Lite mode").
- * These rely on public mirrors (Invidious / Piped) and CORS proxies for YouTube's RSS feeds.
+ * These rely on public mirrors (Invidious / Piped) and CORS proxies for YouTube's RSS feeds
+ * and hashtag pages.
  * They are best-effort: availability varies, so every operation walks a provider chain.
  */
 import { thumbnailUrl } from "./format";
 import { isChannelId, uploadsPlaylistFor } from "./parse";
+import { parseHashtagPage } from "./hashtag";
 import { getSettings } from "./settings";
 import { YtError } from "./types";
 import type { ChannelInfo, ChannelRef, FetchContext, PlaylistInfo, ProviderName, UploadKind, VideoItem } from "./types";
@@ -513,6 +515,55 @@ async function rssChannelVideos(channel: ChannelInfo, ctx: FetchContext): Promis
   return feed.entries;
 }
 
+/* ────────────────────────────── Hashtags ───────────────────────────── */
+
+function dedupeVideos(videos: VideoItem[], max: number | undefined): VideoItem[] {
+  const seen = new Set<string>();
+  const unique = videos.filter((v) => (seen.has(v.id) ? false : (seen.add(v.id), true)));
+  return max ? unique.slice(0, max) : unique;
+}
+
+/** Invidious serves hashtag pages at /api/v1/hashtag/:tag (60 results per page). */
+async function invHashtagVideos(hashtag: string, max: number | undefined, ctx: FetchContext): Promise<VideoItem[]> {
+  return firstWorking(
+    invidiousInstances(),
+    async (base) => {
+      const acc: VideoItem[] = [];
+      const pageLimit = max ? Math.ceil(max / 60) : 100;
+      for (let page = 1; page <= pageLimit; page++) {
+        throwIfAborted(ctx.signal);
+        const data = await getJson(`${base}/api/v1/hashtag/${encodeURIComponent(hashtag)}?page=${page}`, ctx.signal);
+        if (data.error) throw new Error(String(data.error));
+        if (!Array.isArray(data.results)) throw new Error("Unexpected response");
+        for (const item of data.results) {
+          // The endpoint can also return channels; only videos are pickable.
+          if (!item?.videoId) continue;
+          acc.push(mapInvVideo(item, acc.length));
+        }
+        ctx.onProgress?.({ loaded: acc.length, total: max, stage: "Fetching hashtag videos" });
+        if ((data.results as Json[]).length === 0) break;
+        if (max && acc.length >= max) break;
+      }
+      const unique = dedupeVideos(acc, max);
+      if (unique.length === 0) throw new Error("No videos returned");
+      return unique;
+    },
+    ctx.signal,
+  );
+}
+
+/** Scrape the public youtube.com/hashtag/:tag page through the CORS proxy chain. */
+async function pageHashtagVideos(hashtag: string, max: number | undefined, ctx: FetchContext): Promise<VideoItem[]> {
+  const html = await viaProxy(`https://www.youtube.com/hashtag/${encodeURIComponent(hashtag)}`, ctx.signal);
+  const videos = dedupeVideos(parseHashtagPage(html).filter((v) => !v.unavailable), max);
+  if (videos.length === 0) throw new Error("No videos found on hashtag page");
+  ctx.onProgress?.({ loaded: videos.length, total: videos.length, stage: "Fetching hashtag videos" });
+  return videos;
+}
+
+const HASHTAG_PROXY_NOTE =
+  "Hashtag results were scraped from YouTube's public hashtag page, which only shows the most recent ~48 videos and publishes relative dates (\"2 years ago\"). Add a free API key in Settings for accurate dates and up to 500 results.";
+
 /* ─────────────────────────── Provider chain ────────────────────────── */
 
 const unavailableError = () =>
@@ -565,6 +616,16 @@ export function liteListChannelVideos(channel: ChannelInfo, kind: UploadKind, ma
       { name: "Invidious", run: () => invChannelVideos(channel, kind, max, ctx) },
       { name: "Piped", run: () => pipedChannelVideos(channel, kind, max, ctx) },
       { name: "RSS", run: () => rssChannelVideos(channel, ctx), note: RSS_NOTE + (kind !== "all" ? " Content-type filters are not available in RSS mode." : "") },
+    ],
+    ctx.signal,
+  );
+}
+
+export function liteListHashtagVideos(hashtag: string, max: number | undefined, ctx: FetchContext) {
+  return chain<VideoItem[]>(
+    [
+      { name: "Invidious", run: () => invHashtagVideos(hashtag, max, ctx) },
+      { name: "YouTube page", run: () => pageHashtagVideos(hashtag, max, ctx), note: HASHTAG_PROXY_NOTE },
     ],
     ctx.signal,
   );

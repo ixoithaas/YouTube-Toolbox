@@ -254,6 +254,60 @@ export async function listChannelVideos(key: string, channel: ChannelInfo, opts:
   }
 }
 
+export interface HashtagVideosOptions extends ListOptions {
+  /** Sort newest-first (videos are fetched newest-first from YouTube either way). */
+}
+
+/**
+ * List videos for a hashtag via `search.list?q=%23tag&type=video`.
+ *
+ * Cost matters here: `search.list` is 100 quota units per 50 results, so the
+ * caller decides how many to load. When `max` is left out the search keeps
+ * paging until YouTube stops returning results or the API's hard ceiling of
+ * 500 results is reached.
+ */
+export async function listHashtagVideos(key: string, hashtag: string, opts: HashtagVideosOptions = {}, ctx: FetchContext = {}): Promise<VideoItem[]> {
+  const out: VideoItem[] = [];
+  const seen = new Set<string>();
+  /** search.list can only page through 10 × 50 results (500 total). */
+  const ceiling = 500;
+  const max = opts.max ? Math.min(opts.max, ceiling) : ceiling;
+  let pageToken: string | undefined;
+  ctx.onProgress?.({ loaded: 0, total: max, stage: "Searching hashtag" });
+
+  do {
+    throwIfAborted(ctx.signal);
+    const data = await api(
+      "search",
+      { part: "snippet", type: "video", q: `#${hashtag}`, order: "date", maxResults: 50, pageToken },
+      key,
+      ctx.signal,
+    );
+    for (const it of data.items ?? []) {
+      const id = it.id?.videoId;
+      if (!id || seen.has(id)) continue;
+      const sn = it.snippet ?? {};
+      const title = sn.title ?? "(untitled)";
+      seen.add(id);
+      out.push({
+        id,
+        title,
+        channelTitle: sn.channelTitle,
+        channelId: sn.channelId,
+        publishedAt: sn.publishedAt,
+        thumbnail: pickThumb(sn.thumbnails),
+        position: out.length,
+        unavailable: title === "Private video" || title === "Deleted video",
+      });
+    }
+    pageToken = data.nextPageToken;
+    ctx.onProgress?.({ loaded: out.length, total: max, stage: "Searching hashtag" });
+    if (out.length >= max) break;
+  } while (pageToken);
+
+  return out.slice(0, max);
+}
+
 /** Cheap sanity check used by the settings panel. */
 export async function validateApiKey(key: string, signal?: AbortSignal): Promise<void> {
   await api("videos", { part: "id", id: "dQw4w9WgXcQ" }, key, signal);

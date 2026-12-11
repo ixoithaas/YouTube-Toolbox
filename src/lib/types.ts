@@ -55,7 +55,7 @@ export interface Progress {
 
 export type ProgressFn = (p: Progress) => void;
 
-export type ProviderName = "YouTube Data API" | "Invidious" | "Piped" | "RSS";
+export type ProviderName = "YouTube Data API" | "Invidious" | "Piped" | "RSS" | "YouTube page";
 
 export interface FetchContext {
   signal?: AbortSignal;

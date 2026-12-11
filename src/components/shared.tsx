@@ -26,7 +26,7 @@ export function ToolHeader({ tool, children }: { tool: ToolDef; children?: React
 }
 
 export function ProviderBadge({ provider, className }: { provider: ProviderName; className?: string }) {
-  const tone = provider === "YouTube Data API" ? "green" : provider === "RSS" ? "amber" : "blue";
+  const tone = provider === "YouTube Data API" ? "green" : provider === "RSS" || provider === "YouTube page" ? "amber" : "blue";
   return (
     <Badge tone={tone} className={className}>
       via {provider}

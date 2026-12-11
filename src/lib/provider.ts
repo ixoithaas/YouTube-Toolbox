@@ -1,4 +1,4 @@
-import { liteGetPlaylist, liteListChannelVideos, liteResolveChannel } from "./fallback-api";
+import { liteGetPlaylist, liteListChannelVideos, liteListHashtagVideos, liteResolveChannel } from "./fallback-api";
 import { getSettings } from "./settings";
 import type { ChannelInfo, ChannelRef, FetchContext, PlaylistInfo, ProviderName, UploadKind, VideoItem } from "./types";
 import * as yt from "./youtube-api";
@@ -22,6 +22,15 @@ export interface ChannelVideosResult {
   usedKind: UploadKind;
   note?: string;
 }
+
+export interface HashtagVideosResult {
+  videos: VideoItem[];
+  provider: ProviderName;
+  note?: string;
+}
+
+/** The YouTube API's hard cap for one search query is 500 results. */
+export const HASHTAG_API_CEILING = 500;
 
 export function hasApiKey(): boolean {
   return getSettings().apiKey.trim().length > 0;
@@ -68,6 +77,29 @@ export async function fetchChannelVideos(
   }
   const r = await liteListChannelVideos(channel, kind, opts.max, ctx);
   return { videos: r.data, usedKind: r.provider === "RSS" ? "all" : kind, provider: r.provider, note: r.note };
+}
+
+/**
+ * List the videos under a hashtag (`https://www.youtube.com/hashtag/<tag>`).
+ *
+ * With an API key this uses `search.list?q=#tag` (100 quota units per 50
+ * results), which is accurate but pricey. In Lite mode it falls back to
+ * Invidious' hashtag endpoint and then to scraping the public hashtag page.
+ */
+export async function fetchHashtagVideos(
+  hashtag: string,
+  opts: { max?: number; withDurations?: boolean } = {},
+  ctx: FetchContext = {},
+): Promise<HashtagVideosResult> {
+  const key = getSettings().apiKey.trim();
+  if (key) {
+    ctx.onProgress?.({ loaded: 0, total: opts.max, stage: "Searching hashtag" });
+    const videos = await yt.listHashtagVideos(key, hashtag, { max: opts.max }, ctx);
+    if (opts.withDurations) await yt.enrichVideoDetails(key, videos, ctx);
+    return { videos, provider: "YouTube Data API" };
+  }
+  const r = await liteListHashtagVideos(hashtag, opts.max, ctx);
+  return { videos: r.data, provider: r.provider, note: r.note };
 }
 
 /** Human-friendly error extraction for UI. */
