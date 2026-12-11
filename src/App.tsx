@@ -4,6 +4,7 @@ import { SettingsPanel } from "@/components/SettingsPanel";
 import { useHashRoute } from "@/lib/router";
 import Home from "@/pages/Home";
 import PlaylistConverter from "@/tools/PlaylistConverter";
+import PowerSearch from "@/tools/PowerSearch";
 import RandomHashtagPicker from "@/tools/RandomHashtagPicker";
 import RandomVideoPicker from "@/tools/RandomVideoPicker";
 import { findTool } from "@/tools/registry";
@@ -11,6 +12,10 @@ import { findTool } from "@/tools/registry";
 const BASE_TITLE = "TubeKit — Free YouTube Tools";
 
 const META: Record<string, { title: string; description: string }> = {
+  "power-search": {
+    title: "Power Search — a better YouTube search with real filters · TubeKit",
+    description: "Search YouTube with the filters it keeps hidden: minimum views, like ratio, views-per-hour, exact dates, length, Shorts and exclude words. Sort by hidden gems and export results. Uses your free YouTube Data API key.",
+  },
   "random-hashtag-video": {
     title: "Random Hashtag Video — pick a random video from any YouTube hashtag · TubeKit",
     description: "Load the videos under any YouTube hashtag page (e.g. youtube.com/hashtag/ytp) and pick one at random. Filter by length, year and title.",
@@ -20,7 +25,11 @@ const META: Record<string, { title: string; description: string }> = {
 export default function App() {
   const [route, navigate] = useHashRoute();
   const [settingsOpen, setSettingsOpen] = useState(false);
-  const openSettings = useCallback(() => setSettingsOpen(true), []);
+  const [settingsFocus, setSettingsFocus] = useState<"api" | "goals" | undefined>(undefined);
+  const openSettings = useCallback((focus?: "api" | "goals") => {
+    setSettingsFocus(focus);
+    setSettingsOpen(true);
+  }, []);
   const closeSettings = useCallback(() => setSettingsOpen(false), []);
 
   useEffect(() => {
@@ -44,6 +53,9 @@ export default function App() {
     case "random-hashtag-video":
       page = <RandomHashtagPicker key="hashtag" onOpenSettings={openSettings} />;
       break;
+    case "power-search":
+      page = <PowerSearch key="search" onOpenSettings={openSettings} />;
+      break;
     default:
       page = <Home navigate={navigate} onOpenSettings={openSettings} />;
   }
@@ -51,7 +63,7 @@ export default function App() {
   return (
     <Layout route={findTool(route) ? route : ""} navigate={navigate} onOpenSettings={openSettings}>
       {page}
-      <SettingsPanel open={settingsOpen} onClose={closeSettings} />
+      <SettingsPanel open={settingsOpen} onClose={closeSettings} focus={settingsFocus} />
     </Layout>
   );
 }

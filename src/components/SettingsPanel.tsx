@@ -5,7 +5,7 @@ import { validateApiKey } from "@/lib/youtube-api";
 import { describeError } from "@/lib/provider";
 import { Alert, Badge, Button, Field, Input } from "./ui";
 
-export function SettingsPanel({ open, onClose }: { open: boolean; onClose: () => void }) {
+export function SettingsPanel({ open, onClose, focus }: { open: boolean; onClose: () => void; focus?: "api" | "goals" }) {
   const [settings, update] = useSettings();
   const [key, setKey] = useState(settings.apiKey);
   const [show, setShow] = useState(false);
@@ -14,6 +14,16 @@ export function SettingsPanel({ open, onClose }: { open: boolean; onClose: () =>
   const [testing, setTesting] = useState(false);
   const [testResult, setTestResult] = useState<{ ok: boolean; message: string; hint?: string } | null>(null);
   const [saved, setSaved] = useState(false);
+  const [highlight, setHighlight] = useState(false);
+
+  // When opened from a tool that needs the key, point at it and flash the section.
+  useEffect(() => {
+    if (open && focus === "api") {
+      setHighlight(true);
+      const t = setTimeout(() => setHighlight(false), 2200);
+      return () => clearTimeout(t);
+    }
+  }, [open, focus]);
 
   useEffect(() => {
     if (open) {
@@ -99,7 +109,7 @@ export function SettingsPanel({ open, onClose }: { open: boolean; onClose: () =>
           </div>
 
           {/* API key */}
-          <section className="space-y-3">
+          <section id="settings-api-key" className={`space-y-3 rounded-xl transition-shadow duration-500 ${highlight ? "ring-2 ring-brand-500/70 ring-offset-4 ring-offset-zinc-950" : ""}`}>
             <Field label="YouTube Data API v3 key">
               <Input
                 type={show ? "text" : "password"}
