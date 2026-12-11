@@ -23,6 +23,21 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
+      # If Settings → Pages still uses "Deploy from a branch", GitHub publishes the
+      # unbuilt repo root and races this workflow — that is what produces a blank
+      # page. Warn early with the exact fix (non-fatal: the check needs admin API
+      # access, so we also verify the live site after deploying).
+      - name: Check Pages source is "GitHub Actions"
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+        run: |
+          BUILD_TYPE=$(gh api "repos/$REPO/pages" --jq .build_type 2>/dev/null || echo "unknown")
+          echo "Pages build_type: $BUILD_TYPE"
+          if [ "$BUILD_TYPE" != "workflow" ]; then
+            echo "::warning::Pages is set to '$BUILD_TYPE' publishing. In Settings → Pages, set Source to 'GitHub Actions', otherwise GitHub publishes the unbuilt repo root and the site may show a blank page."
+          fi
+
       - uses: actions/setup-node@v4
         with:
           node-version: 22
@@ -55,3 +70,26 @@ jobs:
     steps:
       - id: deployment
         uses: actions/deploy-pages@v4
+
+      # Prove what the public URL is actually serving. If Pages is still set to
+      # publish from the `main` branch, the site returns the raw index.html that
+      # references /src/main.tsx instead of the bundled app — fail loudly here
+      # rather than leaving a blank page for visitors.
+      - name: Verify the deployed site serves the built app
+        env:
+          SITE: ${{ steps.deployment.outputs.page_url }}
+        run: |
+          echo "Checking $SITE"
+          for i in $(seq 1 18); do
+            # Unique query string defeats the Pages CDN cache between attempts.
+            URL="${SITE%/}/?verify=$i-$(date +%s)"
+            HTML=$(curl -fsSL --max-time 20 "$URL" || true)
+            if echo "$HTML" | grep -q 'id="root"' && ! echo "$HTML" | grep -q 'src="/src/main.tsx"'; then
+              echo "✓ The public site is serving the bundled app."
+              exit 0
+            fi
+            echo "Attempt $i: not the bundled app yet, retrying in 5s…"
+            sleep 5
+          done
+          echo "::error title=Pages is serving the unbuilt repo root::The live site does not serve dist/index.html. Fix: Settings → Pages → Build and deployment → Source: 'GitHub Actions'. The 'pages build and deployment' workflow should then disappear."
+          exit 1
