@@ -308,3 +308,121 @@ export async function listHashtagVideos(key: string, hashtag: string, opts: List
 export async function validateApiKey(key: string, signal?: AbortSignal): Promise<void> {
   await api("videos", { part: "id", id: "dQw4w9WgXcQ" }, key, signal);
 }
+
+/* ───────────────────────────── Power search ───────────────────────────── */
+
+export interface SearchVideosOptions {
+  order?: "relevance" | "date" | "viewCount";
+  /** results per page (≤ 50) */
+  max?: number;
+  /** ISO string — only videos published after this date */
+  publishedAfter?: string;
+  /** ISO string — only videos published before this date */
+  publishedBefore?: string;
+}
+
+export interface SearchVideoItem {
+  id: string;
+  title: string;
+  channelTitle?: string;
+  channelId?: string;
+  publishedAt?: string;
+  thumbnail?: string;
+}
+
+/**
+ * `search.list?type=video&q=…` with optional date window. Calls `onItem` as
+ * results stream in and pages until `max` is reached (API ceiling: 500).
+ */
+export async function searchVideos(
+  key: string,
+  q: string,
+  opts: SearchVideosOptions = {},
+  ctx: FetchContext & { onItem?: (item: SearchVideoItem) => void } = {},
+): Promise<SearchVideoItem[]> {
+  const out: SearchVideoItem[] = [];
+  const seen = new Set<string>();
+  const max = Math.min(opts.max ?? 50, 500);
+  let pageToken: string | undefined;
+  do {
+    throwIfAborted(ctx.signal);
+    const data = await api(
+      "search",
+      {
+        part: "snippet",
+        type: "video",
+        q,
+        order: opts.order ?? "relevance",
+        maxResults: Math.min(50, max - out.length),
+        publishedAfter: opts.publishedAfter,
+        publishedBefore: opts.publishedBefore,
+        pageToken,
+      },
+      key,
+      ctx.signal,
+    );
+    for (const it of data.items ?? []) {
+      const id = it.id?.videoId;
+      if (!id || seen.has(id)) continue;
+      seen.add(id);
+      const sn = it.snippet ?? {};
+      const item: SearchVideoItem = {
+        id,
+        title: sn.title ?? "(untitled)",
+        channelTitle: sn.channelTitle,
+        channelId: sn.channelId,
+        publishedAt: sn.publishedAt,
+        thumbnail: pickThumb(sn.thumbnails),
+      };
+      out.push(item);
+      ctx.onItem?.(item);
+    }
+    pageToken = data.nextPageToken;
+    ctx.onProgress?.({ loaded: out.length, total: max, stage: "Searching" });
+  } while (pageToken && out.length < max);
+  return out;
+}
+
+export interface VideoStats {
+  id: string;
+  durationSec?: number;
+  viewCount?: number;
+  likeCount?: number;
+  commentCount?: number;
+  unavailable?: boolean;
+}
+
+/** Batch-fetch durations + view/like/comment counts (50 per request). */
+export async function enrichVideos(
+  key: string,
+  videos: { id: string }[],
+  ctx: FetchContext & { onStats?: (stats: Map<string, VideoStats>) => void } = {},
+): Promise<Map<string, VideoStats>> {
+  const stats = new Map<string, VideoStats>();
+  const ids = videos.map((v) => v.id);
+  const total = ids.length;
+  for (let i = 0; i < total; i += 50) {
+    throwIfAborted(ctx.signal);
+    const chunk = ids.slice(i, i + 50);
+    const data = await api("videos", { part: "contentDetails,statistics", id: chunk.join(","), maxResults: 50 }, key, ctx.signal);
+    const page = new Map<string, VideoStats>();
+    for (const it of data.items ?? []) {
+      const vc = Number(it.statistics?.viewCount);
+      const lc = Number(it.statistics?.likeCount);
+      const cc = Number(it.statistics?.commentCount);
+      page.set(it.id, {
+        id: it.id,
+        durationSec: parseIsoDuration(it.contentDetails?.duration),
+        viewCount: Number.isFinite(vc) ? vc : undefined,
+        likeCount: Number.isFinite(lc) ? lc : undefined,
+        commentCount: Number.isFinite(cc) ? cc : undefined,
+      });
+    }
+    // Missing ids are deleted / private / blocked
+    for (const id of chunk) if (!page.has(id)) page.set(id, { id, unavailable: true });
+    for (const [id, s] of page) stats.set(id, s);
+    ctx.onStats?.(page);
+    ctx.onProgress?.({ loaded: Math.min(i + 50, total), total, stage: "Fetching stats" });
+  }
+  return stats;
+}

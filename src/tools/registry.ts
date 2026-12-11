@@ -1,4 +1,4 @@
-import { Clock3, FileAudio, Fingerprint, Hash, Image, Link2, Shuffle, type LucideIcon } from "lucide-react";
+import { Clock3, FileAudio, Fingerprint, Hash, Image, Link2, Shuffle, Sparkles, type LucideIcon } from "lucide-react";
 
 export interface ToolDef {
   slug: string;
@@ -42,6 +42,16 @@ export const TOOLS: ToolDef[] = [
     accent: "from-amber-500 to-orange-600",
     status: "ready",
     keywords: ["random", "hashtag", "tag", "shuffle", "picker"],
+  },
+  {
+    slug: "power-search",
+    name: "Power Search",
+    tagline: "A better YouTube search — filter by stats, not vibes",
+    description: "Text search plus the filters YouTube buries: minimum views, like ratio, views-per-hour since upload, exact date windows, length, Shorts, min likes/comments and the operators YouTube keeps for itself (after:, before:, minratio:, -word). Sort by hidden gems, merge several orderings and export the lot. Needs a free API key.",
+    icon: Sparkles,
+    accent: "from-lime-500 to-emerald-600",
+    status: "ready",
+    keywords: ["search", "filter", "sort", "hidden gems", "ratio", "views per hour", "operators", "export"],
   },
   {
     slug: "thumbnail-grabber",
