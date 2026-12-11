@@ -1,4 +1,4 @@
-import { Clock3, FileAudio, Fingerprint, Image, Link2, Shuffle, type LucideIcon } from "lucide-react";
+import { Clock3, FileAudio, Fingerprint, Hash, Image, Link2, Shuffle, type LucideIcon } from "lucide-react";
 
 export interface ToolDef {
   slug: string;
@@ -34,6 +34,16 @@ export const TOOLS: ToolDef[] = [
     keywords: ["random", "shuffle", "channel", "picker"],
   },
   {
+    slug: "random-hashtag-video",
+    name: "Random Hashtag Video",
+    tagline: "Pick a random video from any YouTube hashtag",
+    description: "Give it a hashtag — #ytp, #music, #rickroll, anything with a hashtag page. We load the videos tagged with it and pick one at random. Same picker, same filters, fresh pool.",
+    icon: Hash,
+    accent: "from-amber-500 to-orange-600",
+    status: "ready",
+    keywords: ["random", "hashtag", "tag", "shuffle", "picker"],
+  },
+  {
     slug: "thumbnail-grabber",
     name: "Thumbnail Grabber",
     tagline: "Download thumbnails in every resolution",
@@ -59,7 +69,7 @@ export const TOOLS: ToolDef[] = [
     tagline: "Turn @handles into UC… IDs",
     description: "Resolve handles and vanity URLs to channel IDs and RSS feeds.",
     icon: Fingerprint,
-    accent: "from-amber-500 to-orange-600",
+    accent: "from-yellow-500 to-amber-600",
     status: "soon",
     keywords: ["channel id"],
   },
