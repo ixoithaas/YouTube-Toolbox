@@ -254,10 +254,6 @@ export async function listChannelVideos(key: string, channel: ChannelInfo, opts:
   }
 }
 
-export interface HashtagVideosOptions extends ListOptions {
-  /** Sort newest-first (videos are fetched newest-first from YouTube either way). */
-}
-
 /**
  * List videos for a hashtag via `search.list?q=%23tag&type=video`.
  *
@@ -266,7 +262,7 @@ export interface HashtagVideosOptions extends ListOptions {
  * paging until YouTube stops returning results or the API's hard ceiling of
  * 500 results is reached.
  */
-export async function listHashtagVideos(key: string, hashtag: string, opts: HashtagVideosOptions = {}, ctx: FetchContext = {}): Promise<VideoItem[]> {
+export async function listHashtagVideos(key: string, hashtag: string, opts: ListOptions = {}, ctx: FetchContext = {}): Promise<VideoItem[]> {
   const out: VideoItem[] = [];
   const seen = new Set<string>();
   /** search.list can only page through 10 × 50 results (500 total). */

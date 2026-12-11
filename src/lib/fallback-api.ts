@@ -566,14 +566,14 @@ const HASHTAG_PROXY_NOTE =
 
 /* ─────────────────────────── Provider chain ────────────────────────── */
 
-const unavailableError = () =>
+const unavailableError = (subject = "Lite mode") =>
   new YtError(
     "lite-unavailable",
     "None of the free public data sources are reachable right now.",
-    "Lite mode depends on community-run mirrors that are often rate-limited or offline. Add a free YouTube Data API key in Settings for fast, reliable results.",
+    `${subject} depends on community-run mirrors and CORS proxies that are often rate-limited or offline. Add a free YouTube Data API key in Settings for fast, reliable results.`,
   );
 
-async function chain<T>(steps: { name: ProviderName; run: () => Promise<T>; note?: string }[], signal?: AbortSignal): Promise<LiteResult<T>> {
+async function chain<T>(steps: { name: ProviderName; run: () => Promise<T>; note?: string }[], signal?: AbortSignal, subject?: string): Promise<LiteResult<T>> {
   for (const step of steps) {
     throwIfAborted(signal);
     try {
@@ -584,7 +584,7 @@ async function chain<T>(steps: { name: ProviderName; run: () => Promise<T>; note
       console.warn(`[lite] ${step.name} failed:`, e);
     }
   }
-  throw unavailableError();
+  throw unavailableError(subject);
 }
 
 export function liteGetPlaylist(playlistId: string, max: number | undefined, ctx: FetchContext) {
@@ -628,5 +628,6 @@ export function liteListHashtagVideos(hashtag: string, max: number | undefined, 
       { name: "YouTube page", run: () => pageHashtagVideos(hashtag, max, ctx), note: HASHTAG_PROXY_NOTE },
     ],
     ctx.signal,
+    "Hashtag search",
   );
 }
