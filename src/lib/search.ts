@@ -127,7 +127,7 @@ export interface RunSearchArgs {
 /** Run the search: variants → dedupe → enrich → derive → score. */
 export async function runSearch({ filters, options, signal, onProgress }: RunSearchArgs): Promise<SearchOutcome> {
   const key = getSettings().apiKey.trim();
-  if (!key) throw new Error("Advanced YouTube Search needs a YouTube Data API key.");
+  if (!key) throw new Error("Advance YouTube Search needs a YouTube Data API key.");
   // Deep mode keeps a single ordering so the whole quota budget goes into depth;
   // merging orderings pays 100 units per variant for only 50 results each.
   const variants = buildQueries(filters, options.sort, options.deep ? 1 : options.variants);

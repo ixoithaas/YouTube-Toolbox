@@ -1,7 +1,7 @@
 /**
  * Search query helpers.
  *
- * Advanced YouTube Search supports a handful of YouTube-style "advanced" operators that
+ * Advance YouTube Search supports a handful of YouTube-style "advanced" operators that
  * YouTube's own UI hides away, all of which can be mixed freely:
  *
  *   interview                     words → must appear (same as YouTube)

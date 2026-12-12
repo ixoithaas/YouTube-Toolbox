@@ -45,7 +45,7 @@ export const TOOLS: ToolDef[] = [
   },
   {
     slug: "advanced-search",
-    name: "Advanced YouTube Search",
+    name: "Advance YouTube Search",
     tagline: "A better YouTube search — filter by stats, not vibes",
     description: "Text search plus the filters YouTube buries: minimum views, like ratio, views-per-hour since upload, exact date windows, length, Shorts, min likes/comments and the operators YouTube keeps for itself (after:, before:, minratio:, -word). Sort by hidden gems, merge several orderings and export the lot. Needs a free API key.",
     icon: Sparkles,

@@ -13,7 +13,7 @@ const BASE_TITLE = "TubeKit — Free YouTube Tools";
 
 const META: Record<string, { title: string; description: string }> = {
   "advanced-search": {
-    title: "Advanced YouTube Search — a better YouTube search with real filters · TubeKit",
+    title: "Advance YouTube Search — a better YouTube search with real filters · TubeKit",
     description: "Search YouTube with the filters it keeps hidden: minimum views, like ratio, views-per-hour, exact dates, length, Shorts and exclude words. Sort by hidden gems and export results. Uses your free YouTube Data API key.",
   },
   "random-hashtag-video": {

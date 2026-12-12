@@ -9,16 +9,16 @@ Small, sharp, 100% client-side tools for YouTube power users. No server, no sign
 | **Playlist → PLS / M3U8** | Export any public playlist to `.pls`, `.m3u8`, `.m3u`, TXT, CSV or JSON for VLC, mpv, Kodi, foobar2000 and IPTV players. |
 | **Random Channel Video** | Pick a random video from any channel's back-catalogue. Filter by content type, length, year and title. |
 | **Random Hashtag Video** | Pick a random video from any YouTube hashtag (e.g. `#ytp`, `youtube.com/hashtag/music`). Same picker, filters and history. |
-| **Advanced YouTube Search** | A better YouTube search: filter by minimum views, like ratio, views-per-hour, likes/comments, exact dates, length and Shorts; exclude words; sort by hidden gems. **API key only.** |
+| **Advance YouTube Search** | A better YouTube search: filter by minimum views, like ratio, views-per-hour, likes/comments, exact dates, length and Shorts; exclude words; sort by hidden gems. **API key only.** |
 
 ### Data sources
 
 - **API mode** — add a free [YouTube Data API v3](https://developers.google.com/youtube/v3/getting-started) key in Settings. Fast, complete and reliable. The key is stored in your browser's `localStorage` and never leaves your machine.
 - **Lite mode** — no key needed. Uses community mirrors (Invidious / Piped), YouTube RSS feeds and (for hashtags) YouTube's public hashtag page through CORS proxies. Best-effort: mirrors can be slow, rate-limited or offline.
 
-### Advanced YouTube Search
+### Advance YouTube Search
 
-YouTube hides the stats its own search ranks you with. Advanced YouTube Search exposes them as filters and a query language:
+YouTube hides the stats its own search ranks you with. Advance YouTube Search exposes them as filters and a query language:
 
 ```
 lofi beats after:2020 minviews:5k minratio:4% -shorts "chill hop" -live

@@ -360,7 +360,7 @@ export default function AdvancedSearch({ onOpenSettings }: { onOpenSettings: (ta
           <Badge tone="amber">
             <KeyRound className="h-3 w-3" /> API key required
           </Badge>
-          <span className="text-zinc-500">Advanced YouTube Search calls the YouTube Data API. Add a free key in Settings to unlock it.</span>
+          <span className="text-zinc-500">Advance YouTube Search calls the YouTube Data API. Add a free key in Settings to unlock it.</span>
         </div>
       </ToolHeader>
 
@@ -371,7 +371,7 @@ export default function AdvancedSearch({ onOpenSettings }: { onOpenSettings: (ta
               <KeyRound className="h-6 w-6" />
             </div>
             <div className="min-w-0">
-              <h2 className="font-display text-lg font-semibold">Advanced YouTube Search needs a free YouTube Data API key</h2>
+              <h2 className="font-display text-lg font-semibold">Advance YouTube Search needs a free YouTube Data API key</h2>
               <p className="mt-1 max-w-xl text-sm leading-relaxed text-zinc-400">
                 Unlike the other tools, this one has no Lite fallback: it relies on the API's exact stats (views, likes, comments, upload dates) to filter and rank. A default
                 free key allows roughly 3–4 searches a day — plenty to try it out.
@@ -784,7 +784,7 @@ export default function AdvancedSearch({ onOpenSettings }: { onOpenSettings: (ta
       {!api && showCheats && (
         <Card className="p-5">
           <h3 className="flex items-center gap-2 font-display text-base font-semibold">
-            <Sparkles className="h-4 w-4 text-zinc-500" /> What Advanced YouTube Search adds
+            <Sparkles className="h-4 w-4 text-zinc-500" /> What Advance YouTube Search adds
           </h3>
           <div className="mt-3 grid gap-x-6 gap-y-1.5 sm:grid-cols-2">
             {OPERATOR_CHEATS.map(([op, desc]) => (
