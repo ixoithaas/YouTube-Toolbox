@@ -45,11 +45,16 @@ Root layout (why it is this way): some static hosts — including GitHub Pages i
 
 ## Deployment
 
-Pushes to `main` are built and deployed to GitHub Pages by `.github/workflows/deploy.yml` (type-check → build → `deploy-pages` → live-site verification).
+Pushes to `main` are built and published by `.github/workflows/deploy.yml` (type-check → build → publish → live-site verification).
 
-**Required setting:** open **Settings → Pages** and set **Build and deployment → Source** to **GitHub Actions**.
+The workflow publishes the built `dist/` to a **`gh-pages` branch** and, when the repository allows it, also uses the GitHub Actions Pages artifact. That means **either** Pages setting works:
 
-If the Source stays on **"Deploy from a branch"** (`main` / root), GitHub publishes the unbuilt repository root alongside the workflow. Both pipelines then race on every push, so the site can alternate between the real app and the source files — a blank white page. After switching the Source to *GitHub Actions*, the legacy `pages build and deployment` runs stop and deployments become deterministic. The workflow warns when it detects this misconfiguration and its final step fails if the public URL isn't serving the built app.
+- **Settings → Pages → Build and deployment → Source: "Deploy from a branch" → branch `gh-pages`, folder `/` (root)** — no workflow change needed; the branch is updated on every push.
+- **Source: "GitHub Actions"** — the artifact path is used directly.
+
+The final `verify` job fetches the public URL and fails the run if it is not serving the built app, so a blank page (e.g. Pages publishing the repository root) shows up as a red deploy instead of silently shipping.
+
+> Why the extra `gh-pages` branch? GitHub Pages' branch mode publishes whatever the configured branch contains. Publishing to a dedicated branch means the site can never fall back to the unbuilt repository root — the `index.html` at the repo root is a static launcher placeholder only.
 
 ## License
 
