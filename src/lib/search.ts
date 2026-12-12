@@ -33,7 +33,7 @@ export interface SearchHit {
 }
 
 export interface SearchOptions {
-  /** max results per query variant (≤ 50, enforced by the API) */
+  /** Total results to pull per query variant (API pages of 50 are combined). */
   perQuery: number;
   /** how many alternative orderings to merge (1 = just the default) */
   variants: number;
@@ -41,7 +41,15 @@ export interface SearchOptions {
   sort: SortKey;
   /** enrich with durations + stats (costs 1 unit per 50 videos) */
   enrich: boolean;
+  /**
+   * Deep mode: page one ordering all the way to `perQuery` results (up to the
+   * API's hard ceiling of 500) instead of merging several shallow ones.
+   */
+  deep: boolean;
 }
+
+/** search.list hard ceiling: 10 pages × 50 results per query. */
+export const SEARCH_RESULT_CEILING = 500;
 
 export interface SearchProgress {
   queries: number;
@@ -119,9 +127,11 @@ export interface RunSearchArgs {
 /** Run the search: variants → dedupe → enrich → derive → score. */
 export async function runSearch({ filters, options, signal, onProgress }: RunSearchArgs): Promise<SearchOutcome> {
   const key = getSettings().apiKey.trim();
-  if (!key) throw new Error("Power Search needs a YouTube Data API key.");
-  const variants = buildQueries(filters, options.sort, options.variants);
-  const perQuery = Math.max(1, Math.min(50, options.perQuery));
+  if (!key) throw new Error("Advance YouTube Search needs a YouTube Data API key.");
+  // Deep mode keeps a single ordering so the whole quota budget goes into depth;
+  // merging orderings pays 100 units per variant for only 50 results each.
+  const variants = buildQueries(filters, options.sort, options.deep ? 1 : options.variants);
+  const perQuery = Math.max(1, Math.min(SEARCH_RESULT_CEILING, options.perQuery));
   const byId = new Map<string, SearchHit>();
   const sources: { label: string; count: number }[] = [];
 
@@ -137,6 +147,13 @@ export async function runSearch({ filters, options, signal, onProgress }: RunSea
       {
         signal,
         onProgress: () => undefined,
+        onPage: (loaded, max) =>
+          onProgress?.({
+            queries: variants.length,
+            done,
+            label: `${v.label} · ${loaded}${max < SEARCH_RESULT_CEILING ? `/${max}` : ""}`,
+            hits: byId.size,
+          }),
         onItem: (it) => {
           if (!it.id || byId.has(it.id)) return;
           byId.set(it.id, {
@@ -341,10 +358,10 @@ export function persistSavedSearches(list: SavedSearch[]) {
   }
 }
 
-/** A compact deep link that reproduces a search: #/power-search?q=…&sort=… */
+/** A compact deep link that reproduces a search: #/advanced-search?q=…&sort=… */
 export function searchDeepLink(query: string, sort: SortKey): string {
   const base = `${window.location.origin}${window.location.pathname}`;
-  return `${base}#/power-search?q=${encodeURIComponent(query)}${sort !== "relevance" ? `&sort=${sort}` : ""}`;
+  return `${base}#/advanced-search?q=${encodeURIComponent(query)}${sort !== "relevance" ? `&sort=${sort}` : ""}`;
 }
 
 export function exportHitsCsv(hits: SearchHit[]): string {

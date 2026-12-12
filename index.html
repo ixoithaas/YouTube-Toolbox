@@ -3,16 +3,92 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <meta name="description" content="TubeKit — a free toolbox of YouTube utilities: convert playlists to PLS / M3U8 files, pick random videos from any channel or hashtag (#ytp, #music…), search with filters YouTube keeps hidden, and more." />
+    <meta name="description" content="TubeKit — a free toolbox of YouTube utilities: convert playlists to PLS / M3U8 files, pick random videos from any channel or hashtag, search with filters YouTube keeps hidden, and more." />
     <meta name="theme-color" content="#09090b" />
+    <meta name="robots" content="noindex" />
     <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='16' fill='%23ef4444'/%3E%3Cpath d='M26 20l18 12-18 12z' fill='white'/%3E%3C/svg%3E" />
-    <link rel="preconnect" href="https://fonts.googleapis.com" />
-    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Space+Grotesk:wght@500;600;700&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet" />
-    <title>TubeKit — Free YouTube Tools: Playlist to M3U8/PLS, Power Search, Random Video & Hashtag Picker</title>
+    <title>TubeKit — Free YouTube Tools</title>
+    <!--
+      This file is intentionally a static launcher, not the app.
+      The app's real entry point is src/index.html and it is built into dist/ by
+      `npm run build`. Some hosts (notably GitHub Pages in "deploy from branch"
+      mode) serve the repository root verbatim; keeping the source entry inside
+      src/ means such a host shows this page with a working link instead of a
+      blank screen caused by trying to run /src/main.tsx unbuilt.
+    -->
+    <style>
+      :root { color-scheme: dark; }
+      * { box-sizing: border-box; }
+      html, body { height: 100%; margin: 0; }
+      body {
+        display: grid;
+        place-items: center;
+        padding: 24px;
+        background: #09090b radial-gradient(1200px 600px at 85% -10%, rgba(255, 59, 59, 0.12), transparent 60%);
+        color: #f4f4f5;
+        font-family: Inter, ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+        -webkit-font-smoothing: antialiased;
+      }
+      main { width: 100%; max-width: 34rem; }
+      .logo {
+        display: flex; align-items: center; gap: 12px; margin-bottom: 28px;
+      }
+      .mark {
+        display: grid; place-items: center; width: 44px; height: 44px; border-radius: 14px;
+        background: linear-gradient(135deg, #ff3b3b, #e11d48);
+        box-shadow: 0 8px 24px -8px rgba(255, 59, 59, 0.8);
+      }
+      .mark svg { width: 22px; height: 22px; fill: #fff; }
+      .wordmark { font-size: 1.25rem; font-weight: 700; letter-spacing: -0.02em; }
+      .wordmark span { color: #ff6b6b; }
+      .kicker { font-size: 0.625rem; letter-spacing: 0.18em; text-transform: uppercase; color: #71717a; }
+      h1 { font-size: 1.5rem; line-height: 1.2; margin: 0 0 10px; letter-spacing: -0.02em; }
+      p { margin: 0 0 22px; color: #a1a1aa; line-height: 1.65; font-size: 0.9375rem; }
+      .card {
+        border: 1px solid #27272a; background: rgba(24, 24, 27, 0.6); border-radius: 16px;
+        padding: 20px; margin-bottom: 16px;
+      }
+      .card h2 { margin: 0 0 6px; font-size: 0.9375rem; }
+      .card p { margin: 0; font-size: 0.8125rem; }
+      .cta {
+        display: inline-flex; align-items: center; gap: 8px; height: 48px; padding: 0 22px;
+        border-radius: 12px; font-weight: 600; font-size: 0.9375rem; text-decoration: none; color: #fff;
+        background: linear-gradient(180deg, #ff3b3b, #ed1c1c);
+        box-shadow: 0 1px 0 0 rgba(255, 255, 255, 0.15) inset, 0 8px 24px -8px rgba(255, 59, 59, 0.6);
+      }
+      .cta:hover { background: linear-gradient(180deg, #ff6b6b, #ed1c1c); }
+      code { font-family: "JetBrains Mono", ui-monospace, monospace; font-size: 0.8125rem; color: #d4d4d8; }
+      .note { font-size: 0.75rem; color: #52525b; line-height: 1.6; }
+    </style>
   </head>
   <body>
-    <div id="root"></div>
-    <script type="module" src="/src/main.tsx"></script>
+    <main>
+      <div class="logo">
+        <div class="mark" aria-hidden="true">
+          <svg viewBox="0 0 24 24"><path d="M9 7.5v9l8-4.5z" /></svg>
+        </div>
+        <div>
+          <div class="wordmark">Tube<span>Kit</span></div>
+          <div class="kicker">YouTube toolbox</div>
+        </div>
+      </div>
+
+      <h1>Almost there — this host is serving the source, not the built app.</h1>
+      <p>
+        You're seeing this placeholder because this URL is pointing at the repository root. TubeKit's app is built to a single
+        <code>dist/index.html</code> file and needs to be served from there.
+      </p>
+
+      <div class="card">
+        <h2>Looking for the live app?</h2>
+        <p>It's at <a class="cta" href="https://ixoithaas.github.io/YouTube-Toolbox/" style="margin-top:12px">Open TubeKit →</a></p>
+      </div>
+
+      <p class="note">
+        Hosting it yourself? Run <code>npm install &amp;&amp; npm run build</code> and serve the <code>dist/</code> folder.
+        For GitHub Pages, set <strong>Settings → Pages → Source</strong> to <strong>GitHub Actions</strong>, or point a
+        branch-source at the <code>gh-pages</code> branch containing the built files.
+      </p>
+    </main>
   </body>
 </html>

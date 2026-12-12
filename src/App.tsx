@@ -4,7 +4,7 @@ import { SettingsPanel } from "@/components/SettingsPanel";
 import { useHashRoute } from "@/lib/router";
 import Home from "@/pages/Home";
 import PlaylistConverter from "@/tools/PlaylistConverter";
-import PowerSearch from "@/tools/PowerSearch";
+import AdvancedSearch from "@/tools/AdvancedSearch";
 import RandomHashtagPicker from "@/tools/RandomHashtagPicker";
 import RandomVideoPicker from "@/tools/RandomVideoPicker";
 import { findTool } from "@/tools/registry";
@@ -12,8 +12,8 @@ import { findTool } from "@/tools/registry";
 const BASE_TITLE = "TubeKit — Free YouTube Tools";
 
 const META: Record<string, { title: string; description: string }> = {
-  "power-search": {
-    title: "Power Search — a better YouTube search with real filters · TubeKit",
+  "advanced-search": {
+    title: "Advance YouTube Search — a better YouTube search with real filters · TubeKit",
     description: "Search YouTube with the filters it keeps hidden: minimum views, like ratio, views-per-hour, exact dates, length, Shorts and exclude words. Sort by hidden gems and export results. Uses your free YouTube Data API key.",
   },
   "random-hashtag-video": {
@@ -53,8 +53,8 @@ export default function App() {
     case "random-hashtag-video":
       page = <RandomHashtagPicker key="hashtag" onOpenSettings={openSettings} />;
       break;
-    case "power-search":
-      page = <PowerSearch key="search" onOpenSettings={openSettings} />;
+    case "advanced-search":
+      page = <AdvancedSearch key="search" onOpenSettings={openSettings} />;
       break;
     default:
       page = <Home navigate={navigate} onOpenSettings={openSettings} />;
