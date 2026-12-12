@@ -47,14 +47,17 @@ Root layout (why it is this way): some static hosts — including GitHub Pages i
 
 Pushes to `main` are built and published by `.github/workflows/deploy.yml` (type-check → build → publish → live-site verification).
 
-The workflow publishes the built `dist/` to a **`gh-pages` branch** and, when the repository allows it, also uses the GitHub Actions Pages artifact. That means **either** Pages setting works:
+GitHub Pages here is set to **"Deploy from a branch" → `main` / (root)**, which serves the repository root verbatim — it cannot run a build, and Pages settings are not writable from CI (`403`). So the workflow **commits the built single-file app into the served branch**:
 
-- **Settings → Pages → Build and deployment → Source: "Deploy from a branch" → branch `gh-pages`, folder `/` (root)** — no workflow change needed; the branch is updated on every push.
-- **Source: "GitHub Actions"** — the artifact path is used directly.
+- `site/index.html` — the app itself, regenerated on every push to `main`.
+- `index.html` (repo root) — a tiny, hand-written redirect shell that sends visitors to `site/`, preserving the hash route (`/#/advanced-search?q=…` → `/site/#/advanced-search?q=…`).
+- `.nojekyll` — keeps Jekyll from touching the published files.
 
-The final `verify` job fetches the public URL and fails the run if it is not serving the built app, so a blank page (e.g. Pages publishing the repository root) shows up as a red deploy instead of silently shipping.
+Because the generated file lives in `site/` rather than over the root shell, it never shows up in a pull request diff and branches never conflict over it. The build is deterministic, so a push with no source changes produces no commit, and pushes made with `GITHUB_TOKEN` don't trigger new runs — a loop is impossible.
 
-> Why the extra `gh-pages` branch? GitHub Pages' branch mode publishes whatever the configured branch contains. Publishing to a dedicated branch means the site can never fall back to the unbuilt repository root — the `index.html` at the repo root is a static launcher placeholder only.
+If you'd rather use **Settings → Pages → Source: "GitHub Actions"**, that works too: the workflow also uploads the `dist/` artifact and deploys it (best-effort, non-fatal when the repo is configured for branch deploys).
+
+The final `verify` job fetches the public app URL and fails the run if it isn't serving the bundled app after ~5 minutes, so a blank or placeholder page shows up as a red deploy instead of shipping silently.
 
 ## License
 

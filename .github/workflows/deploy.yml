@@ -5,15 +5,13 @@ on:
     branches: [main]
   workflow_dispatch:
 
-# Need write access to publish the built site to the `gh-pages` branch, plus the
-# Pages/OIDC permissions in case the repo's Pages source is "GitHub Actions".
+# contents: write is required: the built app is committed back to the branch
+# Pages actually serves (see "Publish the built app" below).
 permissions:
   contents: write
   pages: write
   id-token: write
 
-# One deployment at a time. Deliberately NOT cancelling in progress: a partially
-# pushed gh-pages branch would be worse than waiting.
 concurrency:
   group: pages
   cancel-in-progress: false
@@ -22,7 +20,11 @@ jobs:
   build:
     runs-on: ubuntu-latest
     steps:
+      # Full history: the publish step rebases onto the served branch when a
+      # concurrent push beats it to the remote.
       - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
 
       - uses: actions/setup-node@v4
         with:
@@ -38,77 +40,67 @@ jobs:
       - name: Build
         run: npm run build
 
-      # Jekyll ignores dotfiles that are not explicitly kept, which would strip
-      # `.gitignore` from the published artifact. An explicit allow-list fixes it.
-      - name: Keep .nojekyll in the published folder
-        run: |
-          mkdir -p dist
-          printf '!.nojekyll\n!.*\n' >> dist/.gitignore
-
-      - name: Report which Pages setting is in use
+      # GitHub Pages in "Deploy from a branch" mode serves whichever branch is
+      # configured (this repo: main /) exactly as-is. It cannot run a build, and
+      # the repository's Pages settings are not writable by CI (403), so the only
+      # way to make the live URL serve the app without a manual settings change is
+      # to commit the built file into the served branch.
+      #
+      # It goes to `site/index.html`, not over the root `index.html`: the root is a
+      # tiny hand-written redirect shell, so this generated artifact never appears
+      # in a pull request diff and branches never conflict over it.
+      #
+      # The build is deterministic, so when nothing changed this is a no-op. Pushes
+      # made with GITHUB_TOKEN do not start new workflow runs, so this cannot loop.
+      - name: Publish the built app into the served branch
         env:
-          GH_TOKEN: ${{ github.token }}
-          REPO: ${{ github.repository }}
+          TARGET_BRANCH: main
         run: |
-          BUILD_TYPE=$(gh api "repos/$REPO/pages" --jq .build_type 2>/dev/null || echo "unavailable")
-          SOURCE=$(gh api "repos/$REPO/pages" --jq '"\(.source.branch)/\(.source.path)"' 2>/dev/null || echo "?")
-          echo "Pages build_type=$BUILD_TYPE source=$SOURCE"
-          case "$BUILD_TYPE" in
-            workflow)
-              echo "Pages is set to 'GitHub Actions' — deploying the dist/ artifact via deploy-pages."
-              ;;
-            legacy)
-              echo "::notice title=Using the gh-pages branch::Pages is set to 'Deploy from a branch'. This workflow publishes the built site to the gh-pages branch, which works without changing any repository settings."
-              ;;
-            *)
-              echo "::notice title=Pages source unknown::Publishing to gh-pages as a fallback; if the site does not update, set Settings → Pages → Source to 'Deploy from a branch' → gh-pages, or to 'GitHub Actions'."
-              ;;
-          esac
+          set -euo pipefail
+          mkdir -p site
+          cp dist/index.html site/index.html
+          touch site/.nojekyll .nojekyll
+          git add site/index.html site/.nojekyll .nojekyll
+          if git diff --cached --quiet; then
+            echo "The served branch already has the current build — nothing to publish."
+            exit 0
+          fi
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git commit -m "Publish the built app [skip ci]"
+          for attempt in 1 2 3; do
+            if git push origin "HEAD:${TARGET_BRANCH}"; then
+              echo "::notice title=Built app published::Committed site/index.html to ${TARGET_BRANCH}; GitHub Pages will rebuild from it."
+              exit 0
+            fi
+            echo "Push rejected (attempt ${attempt}); rebasing onto the new tip and retrying…"
+            git pull --rebase --autostash origin "${TARGET_BRANCH}"
+          done
+          echo "::error title=Could not publish the built app::GitHub rejected the push to ${TARGET_BRANCH}."
+          exit 1
 
-      # Path 1 (preferred when available): publish the artifact directly.
-      # Allowed to fail — on a legacy/`Deploy from a branch` setup GitHub rejects
-      # it, and the gh-pages branch below is the fallback.
-      - name: Deploy via GitHub Actions artifact
-        id: actions-deploy
+      # Belt and braces: if Pages is switched to "GitHub Actions", this artifact
+      # becomes the live site. In "Deploy from a branch" mode GitHub rejects it,
+      # which is expected and must not fail the run.
+      - name: Try the GitHub Actions artifact path (optional)
         continue-on-error: true
         uses: actions/configure-pages@v5
-        with:
-          enablement: true
 
       - name: Upload Pages artifact
         id: upload
         continue-on-error: true
-        if: steps.actions-deploy.outcome == 'success'
+        if: hashFiles('dist/index.html') != ''
         uses: actions/upload-pages-artifact@v3
         with:
           path: dist
 
-      - name: Publish artifact with deploy-pages
-        id: deploy-actions
+      - name: Deploy the artifact
         continue-on-error: true
         if: steps.upload.outcome == 'success'
         uses: actions/deploy-pages@v4
 
-      - name: Publish dist/ to the gh-pages branch
-        id: deploy-branch
-        continue-on-error: true
-        uses: peaceiris/actions-gh-pages@v4
-        with:
-          github_token: ${{ secrets.GITHUB_TOKEN }}
-          publish_dir: ./dist
-          publish_branch: gh-pages
-          user_name: "github-actions[bot]"
-          user_email: "41898282+github-actions[bot]@users.noreply.github.com"
-          commit_message: "Deploy ${{ github.sha }} to GitHub Pages"
-
-      - name: Fail if neither publishing path worked
-        if: steps.deploy-actions.outcome != 'success' && steps.deploy-branch.outcome != 'success'
-        run: |
-          echo "::error title=Nothing was published::Both deploy-pages and the gh-pages push failed. Check the job steps above and, if needed, set Settings → Pages → Source to 'Deploy from a branch' → gh-pages."
-          exit 1
-
-  # Waits for the site to actually serve the built app. This is what catches a
-  # "white page" caused by Pages publishing the wrong thing.
+  # Fetches the public URL and fails the run if it is not serving the built app,
+  # so a blank page surfaces as a red deploy instead of quietly shipping.
   verify:
     needs: build
     runs-on: ubuntu-latest
@@ -123,14 +115,15 @@ jobs:
           if [ -z "$URL" ] || [ "$URL" = "null" ]; then
             URL="https://${REPO%%/*}.github.io/${REPO##*/}/"
           fi
-          echo "url=${URL%/}/" >> "$GITHUB_OUTPUT"
-          echo "Checking ${URL%/}/"
+          # The app itself lives in site/; the root index.html redirects there.
+          APP_URL="${URL%/}/site/"
+          echo "url=${APP_URL}" >> "$GITHUB_OUTPUT"
+          echo "Checking ${APP_URL}"
 
       - name: Wait for the built app to be live
         env:
           SITE: ${{ steps.site.outputs.url }}
         run: |
-          fail=0
           for i in $(seq 1 30); do
             # Unique query string defeats the Pages CDN cache between attempts.
             HTML=$(curl -fsSL --max-time 20 "${SITE}?verify=$i-$(date +%s)" || true)
@@ -138,12 +131,9 @@ jobs:
               echo "✓ The public site is serving the bundled app."
               exit 0
             fi
-            if echo "$HTML" | grep -q 'serving the source'; then
-              echo "Attempt $i: still serving the launcher placeholder (Pages is publishing the repo root), retrying in 10s…"
-            else
-              echo "Attempt $i: not the bundled app yet, retrying in 10s…"
-            fi
+            echo "Attempt $i: not the bundled app yet, retrying in 10s…"
             sleep 10
           done
-          echo "::error title=Pages is not serving the built app::The public URL is not serving dist/index.html. Fix: Settings → Pages → Build and deployment → Source: choose 'Deploy from a branch' → 'gh-pages' (the workflow keeps that branch updated), or 'GitHub Actions'."
+          echo "::error title=Pages is not serving the built app::The public URL is not serving the built single-file app after 5 minutes."
+          echo "::error::The workflow commits the build to site/index.html on the served branch and the root index.html redirects there. Check that Settings → Pages → Source is 'Deploy from a branch' → main / (root), or 'GitHub Actions'."
           exit 1
