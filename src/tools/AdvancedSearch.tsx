@@ -73,7 +73,11 @@ const OPERATOR_CHEATS = [
   ["shorts / -shorts", "Only Shorts, or hide them"],
 ];
 
-const PAGE_OPTIONS = ["10", "25", "50"];
+/**
+ * `search.list` returns at most 50 per page but pages up to 500 per query, so
+ * these are totals: the API layer fetches consecutive pages of 50.
+ */
+const PAGE_OPTIONS = ["10", "25", "50", "100", "200", "300", "500"];
 
 interface UiFilters {
   duration: keyof typeof DURATION_RANGES;
@@ -164,8 +168,8 @@ function Metric({ className, icon, children, title }: { className?: string; icon
   );
 }
 
-export default function PowerSearch({ onOpenSettings }: { onOpenSettings: (tab?: "api" | "goals") => void }) {
-  const tool = findTool("power-search")!;
+export default function AdvancedSearch({ onOpenSettings }: { onOpenSettings: (tab?: "api" | "goals") => void }) {
+  const tool = findTool("advanced-search")!;
   const [settings] = useSettings();
   const api = settings.apiKey.trim().length > 0;
 
@@ -173,13 +177,14 @@ export default function PowerSearch({ onOpenSettings }: { onOpenSettings: (tab?:
   const [sort, setSort] = useState<SortKey>("relevance");
   const [perQuery, setPerQuery] = useState("50");
   const [variants, setVariants] = useState(true);
+  const [deep, setDeep] = useState(false);
   const [enrich, setEnrich] = useState(true);
   const [ui, setUi] = useState<UiFilters>(DEFAULT_UI);
   const [advancedOpen, setAdvancedOpen] = useState(false);
   const [showCheats, setShowCheats] = useState(false);
   const [live, setLive] = useState(false);
   const [view, setView] = useState<"cards" | "table">("cards");
-  const [displayLimit, setDisplayLimit] = useState(50);
+  const [displayLimit, setDisplayLimit] = useState(60);
   const [saved, setSaved] = useState<SavedSearch[]>(() => loadSavedSearches());
   const [saveName, setSaveName] = useState("");
   const [savingOpen, setSavingOpen] = useState(false);
@@ -201,12 +206,13 @@ export default function PowerSearch({ onOpenSettings }: { onOpenSettings: (tab?:
       const o: SearchOptions = {
         perQuery: Number(perQuery) || 50,
         variants: variants ? 3 : 1,
+        deep,
         sort: (opts?.sortOverride ?? sort) as SortKey,
         enrich,
       };
       setError(null);
       setOutcome(null);
-      setDisplayLimit(50);
+      setDisplayLimit(60);
       setPlaying(null);
       setRunning({ queries: 1, done: 0, label: "Starting", hits: 0 });
       try {
@@ -218,10 +224,10 @@ export default function PowerSearch({ onOpenSettings }: { onOpenSettings: (tab?:
         setRunning(null);
       }
     },
-    [api, query, ui, perQuery, variants, sort, enrich, settings.apiKey],
+    [api, query, ui, perQuery, variants, deep, sort, enrich, settings.apiKey],
   );
 
-  // Deep links: #/power-search?q=…&sort=newest&filter=<base64url json>. Applied
+  // Deep links: #/advanced-search?q=…&sort=newest&filter=<base64url json>. Applied
   // once on mount; a later effect runs the search so it sees the linked state.
   const deepLink = useRef<{ q: string; sort?: SortKey } | null>(null);
   useEffect(() => {
@@ -261,7 +267,7 @@ export default function PowerSearch({ onOpenSettings }: { onOpenSettings: (tab?:
       if (liveTimer.current) window.clearTimeout(liveTimer.current);
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [live, api, query, ui, sort, perQuery, variants, enrich]);
+  }, [live, api, query, ui, sort, perQuery, variants, deep, enrich]);
 
   const hits = outcome?.hits ?? [];
   const filtered = useMemo(() => sortHits(hits.filter((h) => matchesFilters(h, active)), sort), [hits, active, sort]);
@@ -354,7 +360,7 @@ export default function PowerSearch({ onOpenSettings }: { onOpenSettings: (tab?:
           <Badge tone="amber">
             <KeyRound className="h-3 w-3" /> API key required
           </Badge>
-          <span className="text-zinc-500">Power Search calls the YouTube Data API. Add a free key in Settings to unlock it.</span>
+          <span className="text-zinc-500">Advanced YouTube Search calls the YouTube Data API. Add a free key in Settings to unlock it.</span>
         </div>
       </ToolHeader>
 
@@ -365,7 +371,7 @@ export default function PowerSearch({ onOpenSettings }: { onOpenSettings: (tab?:
               <KeyRound className="h-6 w-6" />
             </div>
             <div className="min-w-0">
-              <h2 className="font-display text-lg font-semibold">Power Search needs a free YouTube Data API key</h2>
+              <h2 className="font-display text-lg font-semibold">Advanced YouTube Search needs a free YouTube Data API key</h2>
               <p className="mt-1 max-w-xl text-sm leading-relaxed text-zinc-400">
                 Unlike the other tools, this one has no Lite fallback: it relies on the API's exact stats (views, likes, comments, upload dates) to filter and rank. A default
                 free key allows roughly 3–4 searches a day — plenty to try it out.
@@ -563,8 +569,11 @@ export default function PowerSearch({ onOpenSettings }: { onOpenSettings: (tab?:
 
                 {filtered.length > shown.length && (
                   <div className="flex justify-center">
-                    <Button variant="outline" onClick={() => setDisplayLimit((n) => n + 50)} icon={<ArrowUpDown className="h-4 w-4" />}>
-                      Show {Math.min(50, filtered.length - shown.length)} more
+                    <Button variant="outline" onClick={() => setDisplayLimit((n) => n + 100)} icon={<ArrowUpDown className="h-4 w-4" />}>
+                      Show {Math.min(100, filtered.length - shown.length)} more
+                      <span className="ml-1 text-zinc-500">
+                        ({formatNumber(shown.length)}/{formatNumber(filtered.length)})
+                      </span>
                     </Button>
                   </div>
                 )}
@@ -712,22 +721,34 @@ export default function PowerSearch({ onOpenSettings }: { onOpenSettings: (tab?:
 
                 {advancedOpen && (
                   <div className="space-y-4 border-t border-zinc-800/80 pt-4">
-                    <Field label="Results per query">
+                    <Field label="Results per query" hint="YouTube returns 50 per page; larger totals page automatically (API ceiling: 500 per query).">
                       <Select value={perQuery} onChange={(e) => setPerQuery(e.target.value)}>
                         {PAGE_OPTIONS.map((n) => (
                           <option key={n} value={n}>
-                            {n} results
+                            {Number(n) > 50 ? `${n} results (${Math.ceil(Number(n) / 50)} API pages)` : `${n} results`}
                           </option>
                         ))}
                       </Select>
                     </Field>
+                    <Toggle
+                      checked={deep}
+                      onChange={setDeep}
+                      label={<span className="text-xs">Deep search one ordering (up to 500)</span>}
+                      hint={
+                        <span>
+                          Depth over breadth: pages all the way to “Results per query” on your chosen sort. Uses ~100 units per 50 results and turns off merging, so{" "}
+                          {Number(perQuery) > 50 ? `≈${Math.ceil(Number(perQuery) / 50) * 100} units` : "a 50-result search"} for this search.
+                        </span>
+                      }
+                    />
                     <Toggle checked={enrich} onChange={setEnrich} label={<span className="text-xs">Fetch stats &amp; durations</span>} hint={<span>1 quota unit per 50 videos — required for ratio, duration and Shorts filters</span>} />
-                    <Toggle checked={variants} onChange={setVariants} label={<span className="text-xs">Merge extra orderings</span>} hint={<span>Pull relevance + most-viewed + newest pools for better coverage (costs 100 units per extra) </span>} />
+                    <Toggle checked={variants} onChange={setVariants} disabled={deep} label={<span className="text-xs">Merge extra orderings</span>} hint={<span>{deep ? "Off in deep mode — depth and merging can't share the quota." : "Pull relevance + most-viewed + newest pools for better coverage (costs 100 units per extra)"}</span>} />
                     <Toggle checked={live} onChange={setLive} label={<span className="text-xs">Live search</span>} hint={<span>Re-run as you type (uses more quota!)</span>} />
                     <Toggle checked={ui.requireStats} onChange={(v) => setUi({ ...ui, requireStats: v })} label={<span className="text-xs">Only videos with stats</span>} hint={<span>Hide results where likes/views are unavailable</span>} />
                     <p className="rounded-lg border border-amber-500/20 bg-amber-500/5 p-2.5 text-[11px] leading-relaxed text-amber-200/80">
                       <KeyRound className="mr-1 inline h-3 w-3" />
-                      Quota: each search costs ~100 units + 1 per 50 stats. The default free key allows roughly 3–4 full searches per day.
+                      Quota: every query costs 100 units per API page (50 results) + 1 per 50 stats. A default free key (10,000/day) allows about 3–4 full 500-result deep
+                      searches, or ~20 shallow 50-result ones.
                     </p>
                   </div>
                 )}
@@ -763,7 +784,7 @@ export default function PowerSearch({ onOpenSettings }: { onOpenSettings: (tab?:
       {!api && showCheats && (
         <Card className="p-5">
           <h3 className="flex items-center gap-2 font-display text-base font-semibold">
-            <Sparkles className="h-4 w-4 text-zinc-500" /> What Power Search adds
+            <Sparkles className="h-4 w-4 text-zinc-500" /> What Advanced YouTube Search adds
           </h3>
           <div className="mt-3 grid gap-x-6 gap-y-1.5 sm:grid-cols-2">
             {OPERATOR_CHEATS.map(([op, desc]) => (

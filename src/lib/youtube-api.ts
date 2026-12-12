@@ -338,12 +338,17 @@ export async function searchVideos(
   key: string,
   q: string,
   opts: SearchVideosOptions = {},
-  ctx: FetchContext & { onItem?: (item: SearchVideoItem) => void } = {},
+  ctx: FetchContext & {
+    onItem?: (item: SearchVideoItem) => void;
+    /** Called after each 50-result page is received. */
+    onPage?: (loaded: number, max: number) => void;
+  } = {},
 ): Promise<SearchVideoItem[]> {
   const out: SearchVideoItem[] = [];
   const seen = new Set<string>();
   const max = Math.min(opts.max ?? 50, 500);
-  let pageToken: string | undefined;
+  /** Token for the next page; set from each response and sent on the following call. */
+  let nextPageToken: string | undefined;
   do {
     throwIfAborted(ctx.signal);
     const data = await api(
@@ -356,7 +361,7 @@ export async function searchVideos(
         maxResults: Math.min(50, max - out.length),
         publishedAfter: opts.publishedAfter,
         publishedBefore: opts.publishedBefore,
-        pageToken,
+        pageToken: nextPageToken,
       },
       key,
       ctx.signal,
@@ -377,9 +382,10 @@ export async function searchVideos(
       out.push(item);
       ctx.onItem?.(item);
     }
-    pageToken = data.nextPageToken;
+    nextPageToken = data.nextPageToken;
     ctx.onProgress?.({ loaded: out.length, total: max, stage: "Searching" });
-  } while (pageToken && out.length < max);
+    ctx.onPage?.(out.length, max);
+  } while (nextPageToken && out.length < max);
   return out;
 }
 
